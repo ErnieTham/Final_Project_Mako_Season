@@ -1,0 +1,211 @@
+---
+title: "MB5370 Mako"
+format: 
+  html:
+    code-overflow: wrap
+editor: visual
+author: "Ernie Tham *(14331842)*"
+date: "`r format(Sys.time(), '%d %B, %Y')`"
+---
+
+Queensland Shark Control Program Data Set 
+-----------------------------------------------------------------------
+##### MB5370: Techniques in Marine Science 1 #####
+
+
+
+**Task Description**
+
+`Using the catch records from the data set, we can gain insight into seasonality patterns of mako sharks in Queensland. By using RStudio to manipulate data sets, catch records which were never intended for the purpose of movement ecology can be used to address knowledge gaps in spatial use for this highly migratory species.`
+
+
+**Research Questions**
+
+1. During which month(s) does the frequency of Mako sharks caught peak in Queensland?
+
+2. If there is a peak in the number of Mako shark catches, why? It's known that there's differences in movement patterns between male and female, what does the data say?
+
+
+**Limitations**
+
+The assumption sharks dont exhibit different movement patterns across life stages.
+
+Only 89 records of mako sharks are available 
+
+-----------------------------------------------------------------------
+
+**Setup Options**
+```{r setup, echo=TRUE}
+#Configuring global default settings for code chunks.
+knitr::opts_chunk$set(
+  echo = TRUE,
+  include = TRUE,
+  message = FALSE,
+  warning = FALSE)
+```
+
+**Loading Packages**
+```{r}
+library(tidyverse)
+library(readxl)
+```
+
+**Importing data set**
+```{r}
+QSCP <- read_excel("C:\\Users\\ernie\\Desktop\\scp-length-caught.xlsx")
+```
+
+**Inspecting the data set**
+```{r}
+view(QSCP)
+head(QSCP) # Displays the first 6 rows of the data frame
+str(QSCP) # Displays the structure of the data frame
+dim(QSCP) # Displays the dimensions of the data frame
+
+#Total records = 27,646
+#Per record = 16 variable columns
+```
+
+
+
+**Cleaning and filtering data set**
+```{r}
+Mako <- QSCP %>% filter(ScientificName == "Isurus oxyrinchus") %>% 
+  select(
+    - Month,
+    - SpeciesGroup,
+    - CaabCode,
+    - CommonName,
+    - ScientificName
+  )
+
+#Standardizing unknown values
+Mako <- Mako %>%
+  mutate(
+    across(
+      where(is.character),
+      ~ na_if(., "")
+    ),
+    across(
+      where(is.character),
+      ~ if_else(
+        . %in% c("NULL", "U"),
+        NA_character_,
+        .
+      )
+    )
+  )
+
+# Across() applies the mutate command to multiple columns. N.A. is the standardized value for unknown values in R. The na_if() function replaces empty strings with N.A. The if_else() function replaces "NULL" and "U" with N.A. The where(is.character) function selects all character columns in the data frame. 
+```
+
+**Inspecting the Mako data set**
+```{r}
+view(Mako)
+colSums(is.na(Mako)) # Checking for NA values for each column before conducting analysis
+```
+
+**Seasonality Analysis**
+```{r}
+#Which season do the Mako sharks get caught most in Queensland?
+Monthly_Catch <- Mako %>%
+  group_by(MonthName) %>%
+  summarise(Frequency = n())
+
+Monthly_Catch <- Monthly_Catch %>%
+  mutate(
+    MonthName = factor(MonthName, levels = month.name)
+  ) %>%
+  arrange(MonthName) #Arranging the data frame by month name in chronological order.
+
+ggplot(Monthly_Catch, aes(x = MonthName, y = Frequency)) +
+  geom_bar(stat = "identity", fill = "steelblue") + #stat = "identity" required here as we already calculated the frequency of catches in the previous step. The default stat = "count" would have counted the number of rows in each month, which is not what we want.
+  scale_x_discrete(
+    limits = month.name,
+    drop = FALSE
+  ) +
+  scale_y_continuous(
+  breaks = seq(0, 25, by = 5),
+  limits = c(0, 24)
+  ) +
+  geom_text(aes(label = Frequency), 
+          vjust = -0.5) +
+  labs(title = "Monthly Catch Frequency of Mako Sharks in Queensland (1996-2026)",
+       x = "Months",
+       y = "Catch Frequency") +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+```{r}
+#Does the peak months frequency change over time?
+Yearly_Monthly_Catch <- Mako %>%
+  group_by(Year, MonthName) %>%
+  summarise(Frequency = n())
+
+#Creating new variable for peak months
+Peak_Months <- Yearly_Monthly_Catch %>%
+  group_by(Year) %>%
+  mutate(
+    Peak = if_else(
+      MonthName %in% c("August", "September"),
+      "Peak Months",
+      "Non-Peak Months"
+    )
+  ) %>%
+  group_by(Year, Peak) %>%
+  summarise(
+    Frequency = sum(Frequency),
+  )
+
+#Visualising trend
+ggplot(Peak_Months,
+       aes(x = factor(Year), y = Frequency, fill = Peak)) +
+  geom_bar(stat = "identity") +
+  scale_fill_manual(
+    values = c(
+      "Peak Months" = "#0047AB",
+      "Non-Peak Months" = "steelblue"
+    )
+  ) +
+  labs(
+    title = "Mako Season Catch Trends by Year (1996-2026)",
+    x = "Year",
+    y = "Number of Mako Sharks Caught",
+    fill = "Catch Category"
+  ) +
+  theme_minimal() +
+  theme(axis.text.x = element_text(angle = 45, hjust = 1))
+```
+
+**Analysing maturity of catches**
+
+Maturity thresholds: 156cm Male, 256cm Female.
+
+Source:
+Semba, Y., Aoki, I., & Yokawa, K. (2011). Size at maturity and reproductive traits of shortfin mako, Isurus oxyrinchus, in the western and central North Pacific. Marine and Freshwater Research, 62(1), 20–29. https://doi.org/10.1071/mf10123
+
+```{r}
+#Creating new column for maturity status based on length and sex of Mako.
+Mako_Maturity <- Mako %>%
+  filter(Sex %in% c("M", "F"), !is.na(`Length(m)`)) %>%
+  mutate(
+    Maturity = case_when(
+      Sex == "M" & `Length(m)` >= 1.56 ~ "Mature",
+      Sex == "F" & `Length(m)` >= 2.56 ~ "Mature",
+      TRUE ~ "Juvenile" #If none of the conditions are met, its juvenile.
+    )
+  )
+
+#Creating a new variable to summarise maturity findings
+Maturity_Summary <- Mako_Maturity %>%
+  group_by(Sex, Maturity) %>%
+  summarise(Frequency = n()) %>%
+  bind_rows(
+    Mako_Maturity %>%
+      group_by(Sex) %>%
+      summarise(Frequency = n()) %>%
+      mutate(Maturity = "Total")
+  )
+```
+
