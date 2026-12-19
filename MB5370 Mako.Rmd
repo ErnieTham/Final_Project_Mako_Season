@@ -8,33 +8,30 @@ author: "Ernie Tham *(14331842)*"
 date: "`r format(Sys.time(), '%d %B, %Y')`"
 ---
 
-Queensland Shark Control Program Data Set 
------------------------------------------------------------------------
-##### MB5370: Techniques in Marine Science 1 #####
+## Queensland Shark Control Program Data Set
 
-
+##### MB5370: Techniques in Marine Science 1
 
 **Task Description**
 
 `Using the catch records from the data set, we can gain insight into seasonality patterns of mako sharks in Queensland. By using RStudio to manipulate data sets, catch records which were never intended for the purpose of movement ecology can be used to address knowledge gaps in spatial use for this highly migratory species.`
 
-
 **Research Questions**
 
-1. During which month(s) does the frequency of Mako sharks caught peak in Queensland?
+1.  During which month(s) does the frequency of Mako sharks caught peak in Queensland?
 
-2. If there is a peak in the number of Mako shark catches, why? It's known that there's differences in movement patterns between male and female, what does the data say?
-
+2.  If there is a peak in the number of Mako shark catches, why? It's known that there's differences in movement patterns between male and female, what does the data say?
 
 **Limitations**
 
 The assumption sharks dont exhibit different movement patterns across life stages.
 
-Only 89 records of mako sharks are available 
+Only 89 records of mako sharks are available
 
------------------------------------------------------------------------
+------------------------------------------------------------------------
 
 **Setup Options**
+
 ```{r setup, echo=TRUE}
 #Configuring global default settings for code chunks.
 knitr::opts_chunk$set(
@@ -45,17 +42,20 @@ knitr::opts_chunk$set(
 ```
 
 **Loading Packages**
+
 ```{r}
 library(tidyverse)
 library(readxl)
 ```
 
 **Importing data set**
+
 ```{r}
 QSCP <- read_excel("C:\\Users\\ernie\\Desktop\\scp-length-caught.xlsx")
 ```
 
 **Inspecting the data set**
+
 ```{r}
 view(QSCP)
 head(QSCP) # Displays the first 6 rows of the data frame
@@ -66,9 +66,8 @@ dim(QSCP) # Displays the dimensions of the data frame
 #Per record = 16 variable columns
 ```
 
-
-
 **Cleaning and filtering data set**
+
 ```{r}
 Mako <- QSCP %>% filter(ScientificName == "Isurus oxyrinchus") %>% 
   select(
@@ -100,12 +99,14 @@ Mako <- Mako %>%
 ```
 
 **Inspecting the Mako data set**
+
 ```{r}
 view(Mako)
 colSums(is.na(Mako)) # Checking for NA values for each column before conducting analysis
 ```
 
 **Seasonality Analysis**
+
 ```{r}
 #Which season do the Mako sharks get caught most in Queensland?
 Monthly_Catch <- Mako %>%
@@ -182,8 +183,7 @@ ggplot(Peak_Months,
 
 Maturity thresholds: 156cm Male, 256cm Female.
 
-Source:
-Semba, Y., Aoki, I., & Yokawa, K. (2011). Size at maturity and reproductive traits of shortfin mako, Isurus oxyrinchus, in the western and central North Pacific. Marine and Freshwater Research, 62(1), 20–29. https://doi.org/10.1071/mf10123
+Source: Semba, Y., Aoki, I., & Yokawa, K. (2011). Size at maturity and reproductive traits of shortfin mako, Isurus oxyrinchus, in the western and central North Pacific. Marine and Freshwater Research, 62(1), 20–29. https://doi.org/10.1071/mf10123
 
 ```{r}
 #Creating new column for maturity status based on length and sex of Mako.
@@ -208,4 +208,3 @@ Maturity_Summary <- Mako_Maturity %>%
       mutate(Maturity = "Total")
   )
 ```
-
